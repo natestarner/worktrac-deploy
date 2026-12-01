@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/web-D9KjEAU2.js","assets/index-DykzJkB7.js","assets/index-CNKZEsXU.css"])))=>i.map(i=>d[i]);
+import{i as e,r as t}from"./index-DykzJkB7.js";var n=t(`KeepAwake`,{web:()=>e(()=>import(`./web-D9KjEAU2.js`).then(e=>new e.KeepAwakeWeb),__vite__mapDeps([0,1,2]))});export{n as KeepAwake};
