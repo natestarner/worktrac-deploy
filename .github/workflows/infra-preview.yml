@@ -75,6 +75,7 @@ jobs:
       APPLE_IAP_PRIVATE_KEY_PROD: ${{ secrets.APPLE_IAP_PRIVATE_KEY_PROD }}
       APPLE_IAP_PRIVATE_KEY_LOWER: ${{ secrets.APPLE_IAP_PRIVATE_KEY_LOWER }}
       AI_CONNECT_SIGNING_KEY_LOWER: ${{ secrets.AI_CONNECT_SIGNING_KEY_LOWER }}
+      AI_CONNECT_SIGNING_KEY_PROD: ${{ secrets.AI_CONNECT_SIGNING_KEY_PROD }}
 
     steps:
       - name: Checkout deploy repo

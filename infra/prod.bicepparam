@@ -127,6 +127,15 @@ param env = [
   { name: 'APPLE_IAP_KEY_ID', value: 'N93N6MMUBY' }
   { name: 'APPLE_IAP_PRODUCT_PREFIX', value: 'huddle.' }
   { name: 'APPLE_IAP_PRIVATE_KEY', secret: true }
+  // The AI connector: Claude and ChatGPT reading a Plus household's training over MCP
+  // (worktrac-source docs/architecture/ai-connector.md). On with 1.6 (Nate, 2026-12-02).
+  // The URLs are this environment's own API and web app; every published OAuth/MCP URL is built
+  // from them. The signing key is production's OWN private ES256 JWK (scripts/generate-ai-signing-key.mjs),
+  // never shared with lower.
+  { name: 'AI_CONNECT_ENABLED', value: 'true' }
+  { name: 'AI_CONNECT_PUBLIC_BASE_URL', value: 'https://api.huddle.fitness' }
+  { name: 'AI_CONNECT_APP_BASE_URL', value: 'https://app.huddle.fitness' }
+  { name: 'AI_CONNECT_SIGNING_KEY', secret: true }
 ]
 
 param secretEnv = {
@@ -150,6 +159,7 @@ param secretEnv = {
   STRIPE_PRICE_PRO_UNLIMITED_YEAR: readEnvironmentVariable('STRIPE_PRICE_PRO_UNLIMITED_YEAR_PROD')
   APPLE_SIGN_IN_PRIVATE_KEY: readEnvironmentVariable('APPLE_SIGN_IN_PRIVATE_KEY_PROD')
   APPLE_IAP_PRIVATE_KEY: readEnvironmentVariable('APPLE_IAP_PRIVATE_KEY_PROD')
+  AI_CONNECT_SIGNING_KEY: readEnvironmentVariable('AI_CONNECT_SIGNING_KEY_PROD')
 }
 
 param ghcrToken = readEnvironmentVariable('GHCR_TOKEN')

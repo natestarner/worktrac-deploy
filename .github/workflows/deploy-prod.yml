@@ -66,6 +66,7 @@ jobs:
           STRIPE_PRICE_PRO_UNLIMITED_YEAR_PROD: ${{ secrets.STRIPE_PRICE_PRO_UNLIMITED_YEAR_PROD }}
           APPLE_SIGN_IN_PRIVATE_KEY_PROD: ${{ secrets.APPLE_SIGN_IN_PRIVATE_KEY_PROD }}
           APPLE_IAP_PRIVATE_KEY_PROD: ${{ secrets.APPLE_IAP_PRIVATE_KEY_PROD }}
+          AI_CONNECT_SIGNING_KEY_PROD: ${{ secrets.AI_CONNECT_SIGNING_KEY_PROD }}
         run: |
           # An empty Apple key would deploy silently and only show up when Apple account deletion
           # fails to revoke. (readEnvironmentVariable already fails on an UNSET variable; this
