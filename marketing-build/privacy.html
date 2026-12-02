@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,700&display=swap" />
-  <link rel="stylesheet" href="/styles.css?v=20261125" />
+  <link rel="stylesheet" href="/styles.css?v=20261129" />
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -53,7 +53,7 @@
     <section class="section">
       <div class="container--narrow legal">
         <h1 class="section__title">Privacy Policy</h1>
-        <p class="legal__meta">Last updated 12 November 2026</p>
+        <p class="legal__meta">Last updated 1 December 2026</p>
 
         <p class="prose prose--lead">Huddle is a small product built for households. We collect what the app needs to work and nothing else. <strong>We do not sell your data, we do not advertise in the app, and we do not track you around the internet.</strong></p>
 
@@ -62,7 +62,8 @@
           <li><strong>Your account:</strong> the email address you register with, your household name, and the names of the people you add. If you give someone in your household their own sign-in, we also collect their email address and a password they choose. We store passwords only as a one-way hash &mdash; nobody at Huddle can read one, including the person who set up the household.</li>
           <li><strong>If you sign in with Apple or Google:</strong> the account id Apple or Google gives Huddle for you, the email address it shares with us (with Apple&rsquo;s Hide My Email, a private relay address that forwards to you), and your first name if it offers one. We never receive your Apple or Google password. You can disconnect either one from your Profile, and deleting your Huddle account also disconnects Huddle from your Apple ID.</li>
           <li><strong>What you log:</strong> exercises, sets, weights, reps, durations, rest times, notes, routines and personal records, and body-weight check-ins if they are recorded.</li>
-          <li><strong>Operational records:</strong> timestamps, error diagnostics and a per-install correlation id, so we can work out what went wrong when something breaks.</li>
+          <li><strong>Operational records:</strong> timestamps, including the days each sign-in was used, error diagnostics and a per-install correlation id, so we can work out what went wrong when something breaks.</li>
+          <li><strong>Anonymous page counts:</strong> how many times each page of this website, and of Huddle in a web browser, is opened each day, and the name of any other website that linked here. Nothing that identifies you, your account or your device is kept with a count, and we use no cookies for it. The iPhone and iPad app sends none.</li>
           <li><strong>If you subscribe:</strong> on the web, a Stripe customer identifier and your subscription status; in the iPhone or iPad app, the App Store's transaction and subscription identifiers, which plan you bought, and its status and renewal date. <strong>We never see or store your card number.</strong></li>
           <li><strong>If you write to us:</strong> whatever you put in the message.</li>
           <li><strong>If you use the iPhone or iPad app:</strong> the app's version and build number, sent with each request so we know which versions are still in use. Rest-timer reminders are notifications your phone schedules for itself: we run no push service and hold no device token.</li>
@@ -70,7 +71,7 @@
         <p class="prose">We do not ask for your date of birth or any health information beyond what you choose to log: your workouts, and body-weight check-ins if you record them.</p>
 
         <h2>Why we collect it</h2>
-        <p class="prose">To run the app: to show you your own workouts and keep each person's separate, to sign you in, to invite someone to their own sign-in and tell them when it is created or removed, to take payment if you choose Plus, to email you a verification code or tell you a payment failed, and to fix problems. That is the whole list.</p>
+        <p class="prose">To run the app: to show you your own workouts and keep each person's separate, to sign you in, to invite someone to their own sign-in and tell them when it is created or removed, to take payment if you choose Plus, to email you a verification code or tell you a payment failed, to fix problems, and to count which pages are used so we know what to improve. That is the whole list.</p>
 
         <h2>Who else touches it</h2>
         <ul class="prose">
@@ -81,20 +82,30 @@
           <li><strong>Apple:</strong> distributes the iPhone and iPad app through the App Store, under Apple's own privacy policy. If you choose Sign in with Apple, Apple confirms who you are and shares only what is listed above. If you subscribe in the app, Apple takes the payment and tells us the subscription's identifiers and status, never your payment details. Otherwise Apple sends us nothing about you.</li>
           <li><strong>Google:</strong> if you choose Sign in with Google, Google confirms who you are under its own privacy policy and shares only what is listed above.</li>
         </ul>
-        <p class="prose">Each of these processes data on our instructions to run the service. Nobody else gets your data, and we will not sell or rent it. If we are ever legally compelled to hand something over, we will tell you unless we are prohibited from doing so.</p>
+        <p class="prose">Each of these processes data on our instructions to run the service. Nobody else gets your data, except an AI app you choose to connect yourself (below), and we will not sell or rent it. If we are ever legally compelled to hand something over, we will tell you unless we are prohibited from doing so.</p>
+
+        <h2>If you connect an AI app</h2>
+        <p class="prose">With Plus, you can connect Claude (made by Anthropic) or ChatGPT (made by OpenAI) to Huddle and ask it about your training. <strong>Only share what you allow.</strong> Nothing goes to an AI app until you connect one yourself and choose, person by person, whose training it can read.</p>
+        <ul class="prose">
+          <li><strong>What it can read:</strong> the workouts, sets, personal records, routines, notes and body-weight check-ins of the people you chose, the exercise library, your household's name and its weight unit. It can read; it can never change anything in Huddle.</li>
+          <li><strong>Whose training you can share:</strong> the people you log workouts for. Everyone but you starts unticked. Anyone who is included can see it in their own App Settings, and the account holder can see every connection in the household.</li>
+          <li><strong>Where it goes:</strong> what the AI app reads goes to the company that makes it, which keeps it under its own privacy policy and the settings you chose with them (<a href="https://www.anthropic.com/legal/privacy">Anthropic&rsquo;s</a>, <a href="https://openai.com/policies/privacy-policy">OpenAI&rsquo;s</a>). Huddle doesn&rsquo;t control what they do with it.</li>
+          <li><strong>What we keep about it:</strong> which app is connected, whose training it may read, when it was last used and how many requests it made each day. Your conversation stays with the AI app: Huddle receives only its requests for data, which can include words from your question (a search for an exercise, say), answers them, and keeps none of them or the AI&rsquo;s answers.</li>
+          <li><strong>Stopping it:</strong> Disconnect in App Settings ends it at once. Changing your password, removing the login or deleting your household ends it too.</li>
+        </ul>
 
         <h2>Children</h2>
-        <p class="prose">This matters to us, because Huddle was built for a parent and his kids.</p>
-        <p class="prose"><strong>By default, a household has one login held by an adult.</strong> Everyone else, including children, is a profile inside that account &mdash; no login, no email address, no way to sign in. Only the adult account holder enters and controls that information.</p>
+        <p class="prose">This matters to us, because Huddle was built for a parent and his kids. For a shorter, plain-language version for parents, see <a href="/family-safety.html">how we keep your kids safe</a>.</p>
+        <p class="prose"><strong>By default, a household has one login held by an adult.</strong> Everyone else, including children, is a profile inside that account &mdash; no login, no email address, no way to sign in. Only the adult account holder, and any trusted member they choose, enters and controls that information.</p>
         <p class="prose"><strong>An account holder can choose to give someone in their household their own sign-in.</strong> That does mean an email address and a password for the person receiving it, and if that person is a child, it means we hold those details for a child. We think the honest thing is to say exactly how that works rather than bury it:</p>
         <ul class="prose">
-          <li><strong>Only the adult account holder can create one.</strong> There is no way for anyone to sign themselves up into an existing household, and no way to create a household as a child without an email address of their own.</li>
-          <li><strong>Only the adult account holder can remove one</strong>, at any time, from the app, without contacting us.</li>
+          <li><strong>Only the adult account holder, or a trusted member they have chosen, can create one.</strong> There is no way for anyone to sign themselves up into an existing household, and no way to create a household as a child without an email address of their own.</li>
+          <li><strong>The account holder can remove one</strong>, at any time, from the app, without contacting us, and so can a trusted member they have chosen. Only the account holder can make someone a trusted member.</li>
           <li><strong>The account holder can see everything that person logs.</strong> A sign-in is not a private space; it is a way to use the app from your own phone.</li>
           <li><strong>The account holder cannot see or set their password.</strong> There is no screen anywhere in Huddle that lets one person set another's password.</li>
           <li><strong>We collect nothing extra because of it.</strong> An email address, a password hash, and the same workout data any profile has. No date of birth, no age, no health information.</li>
         </ul>
-        <p class="prose">Because creating and removing these sign-ins is entirely in the account holder's hands, we treat the adult who runs the household as the person consenting on a child's behalf. <strong>If you are that adult, please set one up together with the child rather than for them, and use an address you can reach.</strong> The app says the same thing at the moment you create one.</p>
+        <p class="prose">Because creating and removing these sign-ins is in the hands of the account holder and the trusted members they choose, we treat the adult who runs the household as the person consenting on a child's behalf. <strong>If you are that adult, please set one up together with the child rather than for them, and use an address you can reach.</strong> The app says the same thing at the moment you create one.</p>
         <p class="prose">We do not knowingly let a child under 13 create a household of their own. If you believe a child has registered their own account without a parent, write to us and we will delete it.</p>
         <p class="prose">If you are a parent and want a profile, a sign-in, or the workouts under either removed: remove the login or delete the person in the app, or write to us and we will do it.</p>
 
@@ -153,10 +164,12 @@
       <a href="/support.html">Support</a>
       <a href="/terms.html">Terms</a>
       <a href="/privacy.html">Privacy</a>
+      <a href="/family-safety.html">Family safety</a>
     </nav>
     <p class="site-footer__legal">Huddle is made by Starner Consulting Co.</p>
     <p class="site-footer__trademark">&copy; 2026 Starner Consulting Co. Huddle&trade; and the Huddle logo are trademarks of Starner Consulting Co.</p>
   </footer>
 
+  <script src="/page-view.js" data-app-origin="__APP_ORIGIN__" defer></script>
 </body>
 </html>
