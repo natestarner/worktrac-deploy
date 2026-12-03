@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/native-BBiCirKO.js","assets/index-DAmksVgI.js","assets/index-d7IUE1HJ.css"])))=>i.map(i=>d[i]);
+import{i as e,r as t}from"./index-DAmksVgI.js";var n=t(`Browser`,{web:()=>e(()=>import(`./native-BBiCirKO.js`).then(e=>new e.BrowserWeb),__vite__mapDeps([0,1,2]))});export{n as Browser};
