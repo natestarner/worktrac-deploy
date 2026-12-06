@@ -49,7 +49,11 @@ param probes = [
     initialDelaySeconds: 1
     periodSeconds: 1
     timeoutSeconds: 3
-    failureThreshold: 240
+    // 30 minutes, for Flyway: migrations run inside startup, before liveness answers. At 240s,
+    // worktrac-source's V136 (four covering indexes rebuilt on workout_sets/workout_sessions) was
+    // killed mid-migration on 2026-12-06, rolled back and retried in a loop, holding locks that
+    // starved the old revision. The period stays 1s so a normal start is still seen at once.
+    failureThreshold: 1800
     successThreshold: 1
   }
 ]
