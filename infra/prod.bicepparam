@@ -29,8 +29,8 @@ param maxReplicas = 1
 // Liveness is lower's: 6 x 10s, so a stall of up to a minute is survived, not restarted.
 // Readiness is MORE tolerant than lower's (6 x 5s here, 5 x 3s there): this is the only replica,
 // so taking it out of rotation is an outage, not a reroute.
-// Startup allows 240s: a restart at 0.25 vCPU took ~2.5 minutes on 2026-11-19 (a deploy, ~20s).
-// Left at 240s after the 2026-11-20 resize to 0.5 vCPU, as a margin.
+// Startup allowed 240s (a restart at 0.25 vCPU took ~2.5 minutes on 2026-11-19); 30 minutes since
+// 2026-12-06, because migrations run inside startup (see the probe's own comment).
 param probes = [
   {
     type: 'Liveness'
@@ -56,7 +56,11 @@ param probes = [
     initialDelaySeconds: 1
     periodSeconds: 1
     timeoutSeconds: 3
-    failureThreshold: 240
+    // 30 minutes, for Flyway: migrations run inside startup, before liveness answers. At 240s,
+    // worktrac-source's V136 (four covering indexes rebuilt on workout_sets/workout_sessions) was
+    // killed mid-migration on 2026-12-06, rolled back and retried in a loop, holding locks that
+    // starved the old revision. The period stays 1s so a normal start is still seen at once.
+    failureThreshold: 1800
     successThreshold: 1
   }
 ]
