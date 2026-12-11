@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/native-Q-7M207t.js","assets/index-Omrklwpw.js","assets/index-s-ow120N.css"])))=>i.map(i=>d[i]);
+import{i as e,r as t}from"./index-Omrklwpw.js";var n=t(`Browser`,{web:()=>e(()=>import(`./native-Q-7M207t.js`).then(e=>new e.BrowserWeb),__vite__mapDeps([0,1,2]))});export{n as Browser};
