@@ -47,7 +47,12 @@ param probes = [
     type: 'Startup'
     httpGet: { path: '/actuator/health/liveness', port: 8080 }
     initialDelaySeconds: 1
-    periodSeconds: 1
+    // 32 minutes (240 x 8s), for Flyway: migrations run inside startup, before liveness answers.
+    // At 240 x 1s, worktrac-source's V136 (four covering indexes rebuilt on workout_sets and
+    // workout_sessions) was killed mid-migration on 2026-12-06, rolled back and retried in a loop,
+    // holding locks that starved the old revision. Azure caps failureThreshold at 240, so the
+    // PERIOD is what grows; the cost is that a finished start is seen up to 8s later (~4s typical).
+    periodSeconds: 8
     timeoutSeconds: 3
     failureThreshold: 240
     successThreshold: 1
