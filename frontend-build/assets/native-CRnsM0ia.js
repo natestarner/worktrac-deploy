@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/native-DACNTf3i.js","assets/index-C3GHh4Dj.js","assets/index-DM8vF0MH.css"])))=>i.map(i=>d[i]);
+import{i as e,r as t}from"./index-C3GHh4Dj.js";var n=t(`AppLauncher`,{web:()=>e(()=>import(`./native-DACNTf3i.js`).then(e=>new e.AppLauncherWeb),__vite__mapDeps([0,1,2]))});export{n as AppLauncher};
