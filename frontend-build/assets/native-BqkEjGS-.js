@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/native-BFsilo6a.js","assets/index-DBzXQjHv.js","assets/index-ywDgaONC.css"])))=>i.map(i=>d[i]);
+import{i as e,r as t}from"./index-DBzXQjHv.js";var n=t(`AppLauncher`,{web:()=>e(()=>import(`./native-BFsilo6a.js`).then(e=>new e.AppLauncherWeb),__vite__mapDeps([0,1,2]))});export{n as AppLauncher};
