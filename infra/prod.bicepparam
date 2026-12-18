@@ -141,6 +141,15 @@ param env = [
   { name: 'AI_CONNECT_PUBLIC_BASE_URL', value: 'https://api.huddle.fitness' }
   { name: 'AI_CONNECT_APP_BASE_URL', value: 'https://app.huddle.fitness' }
   { name: 'AI_CONNECT_SIGNING_KEY', secret: true }
+  // Push notifications: the invitation to follow a family routine on your own phone (worktrac-source
+  // docs/architecture/follow-along.md). One team-wide APNs key, "Huddle Push" (Sandbox & Production),
+  // serves both apps; the topic is Huddle's bundle id. Key ID, team and topic are not secrets; the
+  // private key is that key's .p8. Without all four the server sends every invitation by email instead.
+  { name: 'APNS_KEY_ID', value: 'VDK9TB3L7D' }
+  { name: 'APNS_TEAM_ID', value: 'R73HV8H48W' }
+  { name: 'APNS_TOPIC', value: 'fitness.huddle.app' }
+  { name: 'APNS_ENVIRONMENT', value: 'production' }
+  { name: 'APNS_PRIVATE_KEY', secret: true }
 ]
 
 param secretEnv = {
@@ -165,6 +174,7 @@ param secretEnv = {
   APPLE_SIGN_IN_PRIVATE_KEY: readEnvironmentVariable('APPLE_SIGN_IN_PRIVATE_KEY_PROD')
   APPLE_IAP_PRIVATE_KEY: readEnvironmentVariable('APPLE_IAP_PRIVATE_KEY_PROD')
   AI_CONNECT_SIGNING_KEY: readEnvironmentVariable('AI_CONNECT_SIGNING_KEY_PROD')
+  APNS_PRIVATE_KEY: readEnvironmentVariable('APNS_PRIVATE_KEY_PROD')
 }
 
 param ghcrToken = readEnvironmentVariable('GHCR_TOKEN')
