@@ -149,6 +149,21 @@ jobs:
           environment: lower
           directory: frontend-build
 
+      # A texted routine link (/r/<code>) unfurls as that routine. A small function on this same site fills
+      # the page's share tags; the release carries it and the script that turns it on
+      # (worktrac-source frontend/share-preview/README.md). A release from before it has neither, and
+      # then `api` is empty and the site deploys as it always did. Must run after the fill above.
+      - name: Turn on link previews for shared routines
+        id: previews
+        run: |
+          set -euo pipefail
+          if [ ! -f frontend-build/share-preview/enable.mjs ]; then
+            echo "This release has no link previews; nothing to turn on."
+            exit 0
+          fi
+          node frontend-build/share-preview/enable.mjs frontend-build share-preview-api config/lower/site-origins.env
+          echo "api=share-preview-api" >> "$GITHUB_OUTPUT"
+
       - name: Deploy to Azure Static Web Apps
         uses: Azure/static-web-apps-deploy@v1
         with:
@@ -156,6 +171,8 @@ jobs:
           action: "upload"
           app_location: "frontend-build"
           skip_app_build: true
+          api_location: ${{ steps.previews.outputs.api }}
+          skip_api_build: true
 
       - name: Check the live app names only this environment
         uses: ./.github/actions/site-origins
@@ -164,6 +181,25 @@ jobs:
           environment: lower
           origin-key: APP_ORIGIN
           paths: "/"
+
+      # Shared links now depend on the function answering, so ask it for one. The code is nobody's: what
+      # matters is that a link the function knows nothing about still opens the app.
+      - name: Check shared links open
+        if: steps.previews.outputs.api != ''
+        run: |
+          set -euo pipefail
+          origin=$(grep -E '^APP_ORIGIN=' config/lower/site-origins.env | cut -d= -f2- | tr -d '\r')
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 30 -D headers.txt -o page.html "$origin/r/0000000000" \
+              && grep -qi '^x-share-preview: on' headers.txt && grep -q 'id="root"' page.html; then
+              echo "Shared links are answered by the preview function, and open the app."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$origin/r/... is not being answered by the link-preview function"
+          cat headers.txt || true
+          exit 1
 
   # The marketing site (huddle.fitness / dev.huddle.fitness) is its own free-tier Static Web
   # App, deployed independently of the main app -- so this job is deliberately NOT in anything
