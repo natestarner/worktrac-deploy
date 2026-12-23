@@ -88,6 +88,48 @@ jobs:
             --parameters infra/lower.bicepparam \
             --output none
 
+      # The apply returns once the new revision is CREATED, and the old one keeps answering until
+      # traffic moves: about 70s on 2026-12-01, when a new endpoint's own test ran against the build
+      # before it and went red (worktrac-source issue 663). So every job after this one waits for the
+      # new revision to be ready (the same step as deploy-prod.yml), then for the old one to be
+      # retired, which single-revision mode does once traffic has moved, then a short settle.
+      # Not becoming ready fails the deploy; an old revision slow to retire only warns.
+      - name: Wait for the new revision to be serving
+        run: |
+          app=(--name worktrac-backend-lower-cus --resource-group worktrac-rg)
+          deadline=$(( $(date +%s) + 600 ))
+          while true; do
+            read -r latest ready <<<"$(az containerapp show "${app[@]}" \
+              --query "[properties.latestRevisionName, properties.latestReadyRevisionName]" -o tsv | tr '\n\t' '  ')"
+            if [ -n "$latest" ] && [ "$latest" = "$ready" ]; then
+              echo "Revision $latest is ready."
+              break
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::error::Revision $latest did not become ready within 10 minutes (latest ready: $ready)."
+              exit 1
+            fi
+            echo "  waiting: latest=$latest ready=$ready"
+            sleep 10
+          done
+
+          deadline=$(( $(date +%s) + 180 ))
+          while true; do
+            active=$(az containerapp revision list "${app[@]}" \
+              --query "[?properties.active].name" -o tsv | tr '\n\t' '  ' | xargs)
+            if [ "$active" = "$latest" ]; then
+              echo "Only $latest is active."
+              break
+            fi
+            if [ "$(date +%s)" -ge "$deadline" ]; then
+              echo "::warning::Older revisions were still active after 3 minutes ($active); the tests may reach the previous build."
+              break
+            fi
+            echo "  waiting for older revisions to retire: active=$active"
+            sleep 10
+          done
+          sleep 15
+
   deploy-frontend-lower:
     runs-on: ubuntu-latest
 
