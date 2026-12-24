@@ -1,0 +1,276 @@
+let node_fs = require("node:fs");
+let node_path = require("node:path");
+// src/components/routines/sharedRoutine.js
+function routineFromShared(shared) {
+	const exerciseById = /* @__PURE__ */ new Map();
+	const exercises = (shared?.exercises ?? []).map((step, i) => {
+		const key = `shared:${step.trackingType ?? ""}:${step.exerciseName}`;
+		if (!exerciseById.has(key)) exerciseById.set(key, {
+			id: key,
+			name: step.exerciseName,
+			imageKey: step.imageKey ?? null,
+			trackingType: step.trackingType
+		});
+		return {
+			id: `shared-${i}`,
+			exerciseId: key,
+			exerciseName: step.exerciseName,
+			section: step.section,
+			stepMode: step.stepMode,
+			durationSeconds: step.durationSeconds,
+			restAfterSeconds: step.restAfterSeconds,
+			note: step.note
+		};
+	});
+	return {
+		routine: {
+			id: `shared-${shared?.code ?? ""}`,
+			name: shared?.name ?? "",
+			routineType: shared?.routineType,
+			rounds: shared?.rounds,
+			roundRestSeconds: shared?.roundRestSeconds,
+			roundRestUntilReady: shared?.roundRestUntilReady,
+			family: false,
+			exercises
+		},
+		exerciseById
+	};
+}
+new Intl.NumberFormat(void 0, { maximumFractionDigits: 0 });
+var MAIN = "main";
+function sectionOf(step) {
+	return step?.section === "warmup" || step?.section === "cooldown" ? step.section : MAIN;
+}
+function roundsOf(routine) {
+	const n = Math.floor(Number(routine?.rounds));
+	return Number.isFinite(n) && n >= 1 ? Math.min(n, 10) : 1;
+}
+function roundsLabel(routine) {
+	const rounds = roundsOf(routine);
+	return rounds > 1 ? `${rounds} rounds` : null;
+}
+function isTimedRoutine(routine) {
+	return routine?.routineType === "timed" || routine?.timed === true;
+}
+new Set([
+	"Air Bike",
+	"Battle Rope Double Slam",
+	"Battle Ropes",
+	"Bike Ride",
+	"Elliptical",
+	"Jump Rope",
+	"Rowing Machine",
+	"Run",
+	"SkiErg",
+	"Stair Climber",
+	"Stationary Bike",
+	"Treadmill Run",
+	"Treadmill Walk",
+	"Walk"
+].map((n) => n.toLowerCase()));
+function countsDown(step) {
+	return step?.stepMode === "countdown" && step.durationSeconds > 0;
+}
+function restAfter(step, index, count, next) {
+	if (index >= count - 1) return 0;
+	if (next && sectionOf(next) !== sectionOf(step)) return 0;
+	return step?.restAfterSeconds > 0 ? step.restAfterSeconds : 0;
+}
+function routineTotal(steps, routine) {
+	const list = steps ?? [];
+	const rounds = roundsOf(routine);
+	let seconds = 0;
+	let untimed = 0;
+	list.forEach((step, i) => {
+		const times = sectionOf(step) === "main" ? rounds : 1;
+		if (countsDown(step)) seconds += step.durationSeconds * times;
+		else untimed += times;
+		seconds += restAfter(step, i, list.length, list[i + 1]) * times;
+	});
+	const repeats = rounds > 1 && list.some((s) => sectionOf(s) === "main");
+	const untilReady = repeats && routine?.roundRestUntilReady === true;
+	if (repeats && !untilReady && routine?.roundRestSeconds > 0) seconds += (rounds - 1) * routine.roundRestSeconds;
+	return {
+		seconds,
+		untimed,
+		untilReady
+	};
+}
+function routineTotalLines(steps, routine) {
+	const { seconds, untimed, untilReady } = routineTotal(steps, routine);
+	const parts = [];
+	if (untimed > 0) parts.push(`plus ${plural(untimed, "untimed step", "untimed steps")}`);
+	if (untilReady) parts.push(untimed > 0 ? "and rests until ready" : "plus rests until ready");
+	return {
+		main: seconds > 0 ? `About ${Math.max(1, Math.round(seconds / 60))} min` : null,
+		sub: parts.join(" ") || null
+	};
+}
+function plural(n, one, many) {
+	return `${n} ${n === 1 ? one : many}`;
+}
+new Map(Object.entries({
+	dumbbell: [
+		"arnold press",
+		"concentration curl",
+		"hammer curl",
+		"cross body hammer curl",
+		"incline hammer curl",
+		"single arm hammer curl",
+		"preacher hammer curl",
+		"zottman curl",
+		"spider curl",
+		"renegade row",
+		"farmer s carry",
+		"suitcase carry"
+	],
+	barbell: [
+		"close grip bench press",
+		"close grip incline bench press",
+		"pendlay row",
+		"romanian deadlift",
+		"sumo deadlift",
+		"deficit deadlift",
+		"overhead squat",
+		"zercher squat",
+		"preacher curl",
+		"box squat",
+		"front rack carry"
+	],
+	machine: [
+		"leg extension",
+		"single leg leg extension",
+		"lying leg curl",
+		"seated leg curl",
+		"seated calf raise",
+		"chest supported row",
+		"skierg",
+		"stair climber"
+	],
+	cable: ["face pull", "pallof press"],
+	kettlebell: ["turkish get up"],
+	other: [
+		"medicine ball slam",
+		"wall ball",
+		"exercise ball crunch",
+		"exercise ball knee tuck",
+		"exercise ball push up",
+		"exercise ball wall squat",
+		"plate pinch",
+		"sandbag carry",
+		"wrist roller",
+		"battle ropes",
+		"battle rope double slam",
+		"jump rope",
+		"rope climb",
+		"ab wheel rollout"
+	]
+}).flatMap(([id, names]) => names.map((n) => [n, id])));
+// src/utils/routineCard.js
+function exerciseCount(routine) {
+	return new Set((routine?.exercises ?? []).map((s) => s.exerciseId)).size;
+}
+function exercisesText(n) {
+	return n === 1 ? "1 exercise" : `${n} exercises`;
+}
+function routineMeta(routine) {
+	const count = exercisesText(exerciseCount(routine));
+	if (!isTimedRoutine(routine)) return keepNumbersWithWords(count);
+	return keepNumbersWithWords([
+		routineTotalLines(routine.exercises, routine).main ?? "All until done",
+		count,
+		roundsLabel(routine)
+	].filter(Boolean).join(" · "));
+}
+function keepNumbersWithWords(text) {
+	return text.replace(/(About|\d+) /g, "$1\xA0").replace(/rests until ready/g, "rests\xA0until\xA0ready");
+}
+new Intl.Collator(void 0, {
+	sensitivity: "base",
+	numeric: true
+});
+// share-preview/handler.js
+var API_TIMEOUT_MS = 2500;
+var LINK_PATH = /^\/r\/([A-Za-z0-9]{10})\/?$/;
+function createHandler(site, { fetch = globalThis.fetch, log = () => {} } = {}) {
+	return async function sharePreview(originalUrl) {
+		const headers = {
+			...site.headers,
+			"Content-Type": "text/html; charset=utf-8",
+			"Cache-Control": "no-cache",
+			"X-Share-Preview": "on"
+		};
+		const code = codeFrom(originalUrl);
+		let body = site.html;
+		if (code) try {
+			const shared = await readShared(site, code, fetch);
+			if (shared) body = withPreview(site, code, shared);
+		} catch (error) {
+			log(`no preview for this link: ${error?.message ?? error}`);
+		}
+		return {
+			status: 200,
+			headers,
+			body
+		};
+	};
+}
+function codeFrom(originalUrl) {
+	try {
+		return LINK_PATH.exec(new URL(originalUrl, "https://app.invalid").pathname)?.[1] ?? null;
+	} catch {
+		return null;
+	}
+}
+async function readShared(site, code, fetch) {
+	const response = await fetch(`${site.apiUrl}/api/shared/${code}/preview`, {
+		headers: { Accept: "application/json" },
+		signal: AbortSignal.timeout(API_TIMEOUT_MS)
+	});
+	return response.ok ? response.json() : null;
+}
+function withPreview(site, code, shared) {
+	const { routine } = routineFromShared(shared);
+	const title = routine.name.trim();
+	if (!title) return site.html;
+	const who = shared.sharedBy ? shared.creator ? `By ${shared.sharedBy}` : `Shared by ${shared.sharedBy}` : null;
+	const description = [routineMeta(routine), who].filter(Boolean).join(" · ").replace(/\u00a0/g, " ");
+	const tags = {
+		"og:title": title,
+		"og:description": description,
+		"og:url": `${site.appOrigin}/r/${code}`,
+		"og:image": `${site.apiUrl}/api/shared/${code}/preview.jpg?${pictureFacts(routine)}&v=${pictureVersion(shared)}`
+	};
+	let html = site.html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)} · Huddle</title>`);
+	for (const [property, content] of Object.entries(tags)) html = html.replace(new RegExp(`<meta property="${property}" content="[^"]*"`), () => `<meta property="${property}" content="${escapeHtml(content)}"`);
+	return html.replace("</head>", () => [
+		`<meta property="og:site_name" content="Huddle" />`,
+		`<meta property="og:image:alt" content="${escapeHtml(`The exercises in ${title}`)}" />`,
+		`<meta name="twitter:card" content="summary_large_image" />`,
+		`<meta name="description" content="${escapeHtml(description)}" />`,
+		`</head>`
+	].join("\n    "));
+}
+function pictureFacts(routine) {
+	const facts = new URLSearchParams({ exercises: exerciseCount(routine) });
+	if (isTimedRoutine(routine)) {
+		const { seconds } = routineTotal(routine.exercises, routine);
+		if (seconds > 0) facts.set("min", Math.max(1, Math.round(seconds / 60)));
+		if (roundsOf(routine) > 1) facts.set("rounds", roundsOf(routine));
+	}
+	return facts;
+}
+function pictureVersion(shared) {
+	let hash = 5381;
+	for (const char of (shared.exercises ?? []).map((step) => step.imageKey ?? "").join(",")) hash = (hash * 33 ^ char.charCodeAt(0)) >>> 0;
+	return hash.toString(36);
+}
+function escapeHtml(text) {
+	return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+// share-preview/index.js
+var site = JSON.parse((0, node_fs.readFileSync)((0, node_path.join)(__dirname, "site.json"), "utf8"));
+async function share_preview_default(context, req) {
+	context.res = await createHandler(site, { log: (message) => context.log(message) })(req.headers["x-ms-original-url"] ?? req.url);
+}
+module.exports = share_preview_default;
