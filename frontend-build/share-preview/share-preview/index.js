@@ -239,7 +239,7 @@ function withPreview(site, code, shared) {
 		"og:title": title,
 		"og:description": description,
 		"og:url": `${site.appOrigin}/r/${code}`,
-		"og:image": `${site.apiUrl}/api/shared/${code}/preview.jpg?v=${pictureVersion(shared)}`
+		"og:image": `${site.apiUrl}/api/shared/${code}/preview.jpg?${pictureFacts(routine)}&v=${pictureVersion(shared)}`
 	};
 	let html = site.html.replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHtml(title)} · Huddle</title>`);
 	for (const [property, content] of Object.entries(tags)) html = html.replace(new RegExp(`<meta property="${property}" content="[^"]*"`), () => `<meta property="${property}" content="${escapeHtml(content)}"`);
@@ -250,6 +250,15 @@ function withPreview(site, code, shared) {
 		`<meta name="description" content="${escapeHtml(description)}" />`,
 		`</head>`
 	].join("\n    "));
+}
+function pictureFacts(routine) {
+	const facts = new URLSearchParams({ exercises: exerciseCount(routine) });
+	if (isTimedRoutine(routine)) {
+		const { seconds } = routineTotal(routine.exercises, routine);
+		if (seconds > 0) facts.set("min", Math.max(1, Math.round(seconds / 60)));
+		if (roundsOf(routine) > 1) facts.set("rounds", roundsOf(routine));
+	}
+	return facts;
 }
 function pictureVersion(shared) {
 	let hash = 5381;
