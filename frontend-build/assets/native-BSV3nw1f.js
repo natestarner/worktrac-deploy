@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/native-BziVmls6.js","assets/index-BUBFliRc.js","assets/index-DS0EMtWq.css"])))=>i.map(i=>d[i]);
+import{i as e,r as t}from"./index-BUBFliRc.js";var n=t(`App`,{web:()=>e(()=>import(`./native-BziVmls6.js`).then(e=>new e.AppWeb),__vite__mapDeps([0,1,2]))});export{n as App};
