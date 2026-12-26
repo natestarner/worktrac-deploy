@@ -36,6 +36,7 @@ function routineFromShared(shared) {
 		exerciseById
 	};
 }
+new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 new Intl.NumberFormat(void 0, { maximumFractionDigits: 0 });
 var MAIN = "main";
 function sectionOf(step) {
