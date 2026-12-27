@@ -28,6 +28,7 @@ function routineFromShared(shared) {
 			durationSeconds: step.durationSeconds,
 			restAfterSeconds: step.restAfterSeconds,
 			note: step.note,
+			circuitId: step.circuitId ?? null,
 			alternatives: (step.alternatives ?? []).map((other) => ({
 				exerciseId: keyOf(other),
 				exerciseName: other.exerciseName,
@@ -43,6 +44,7 @@ function routineFromShared(shared) {
 			rounds: shared?.rounds,
 			roundRestSeconds: shared?.roundRestSeconds,
 			roundRestUntilReady: shared?.roundRestUntilReady,
+			circuits: shared?.circuits,
 			family: false,
 			tags: shared?.tags,
 			suggestedTagOff: shared?.suggestedTagOff,
@@ -53,17 +55,117 @@ function routineFromShared(shared) {
 }
 new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 new Intl.NumberFormat(void 0, { maximumFractionDigits: 0 });
+var WARMUP = "warmup";
 var MAIN = "main";
+var COOLDOWN = "cooldown";
+var SECTION_NAMES = {
+	[WARMUP]: "Warm-up",
+	[MAIN]: "Workout",
+	[COOLDOWN]: "Cool-down"
+};
 function sectionOf(step) {
 	return step?.section === "warmup" || step?.section === "cooldown" ? step.section : MAIN;
+}
+var isSelfPaced = (routine) => routine?.routineType === "standard" || routine?.timed === false;
+function circuitsOf(routine) {
+	if (routine?.circuits?.length > 0) return routine.circuits;
+	return [{
+		id: null,
+		name: null,
+		rounds: isSelfPaced(routine) ? 1 : roundsOf(routine),
+		oneAtATime: false,
+		roundRestSeconds: routine?.roundRestSeconds ?? null,
+		roundRestUntilReady: routine?.roundRestUntilReady === true,
+		restAfterSeconds: null,
+		restAfterUntilReady: false
+	}];
+}
+function circuitIndexOf(step, circuits) {
+	const i = circuits.findIndex((c) => c.id === (step?.circuitId ?? null));
+	return i === -1 ? circuits.length - 1 : i;
+}
+function circuitName(circuits, i, counts, only, timed = true) {
+	const own = circuits[i].name?.trim();
+	if (own) return own;
+	if (!timed) return loopName(circuits, i, counts, only);
+	if (circuits.length < 2) return null;
+	if (counts[i] === 1 && only) return only;
+	return `Circuit ${circuits.slice(0, i + 1).filter((c, n) => c.name?.trim() || counts[n] !== 1).length}`;
+}
+function loopName(circuits, i, counts, only) {
+	if (circuits[i].rounds < 2) return null;
+	if (counts[i] === 1) return only;
+	const word = (n) => counts[n] === 2 && !circuits[n].oneAtATime ? "Superset" : "Circuit";
+	const same = circuits.map((_, n) => n).filter((n) => circuits[n].rounds > 1 && counts[n] > 1 && word(n) === word(i));
+	return same.length > 1 ? `${word(i)} ${same.indexOf(i) + 1}` : word(i);
+}
+function groupsOf(routine, steps = routine?.exercises ?? [], nameOf = (s) => s.exerciseName) {
+	const circuits = circuitsOf(routine);
+	const placed = steps.map((step, index) => ({
+		step,
+		index
+	}));
+	const inSection = (section) => placed.filter(({ step }) => sectionOf(step) === section);
+	const once = (section) => ({
+		key: section,
+		section,
+		circuit: null,
+		index: null,
+		count: circuits.length,
+		name: SECTION_NAMES[section],
+		single: false,
+		last: false,
+		rounds: 1,
+		steps: inSection(section)
+	});
+	const lists = circuits.map((_, i) => inSection(MAIN).filter(({ step }) => circuitIndexOf(step, circuits) === i));
+	const counts = lists.map((list) => list.length);
+	const groups = circuits.map((circuit, i) => ({
+		key: `circuit-${circuit.id ?? "only"}`,
+		section: MAIN,
+		circuit,
+		index: i,
+		count: circuits.length,
+		name: circuitName(circuits, i, counts, lists[i][0] && nameOf(lists[i][0].step), isTimedRoutine(routine)),
+		single: counts[i] === 1 && !circuit.name?.trim(),
+		last: i === circuits.length - 1,
+		rounds: circuit.rounds,
+		steps: lists[i]
+	}));
+	return [
+		once(WARMUP),
+		...groups,
+		once(COOLDOWN)
+	].filter((g) => g.steps.length > 0);
+}
+function restOf(seconds, untilReady) {
+	if (untilReady) return {
+		seconds: null,
+		untilReady: true
+	};
+	return seconds > 0 ? {
+		seconds,
+		untilReady: false
+	} : null;
+}
+var roundRestOf = (circuit) => restOf(circuit?.roundRestSeconds, circuit?.roundRestUntilReady);
+var restAfterCircuit = (circuit) => restOf(circuit?.restAfterSeconds, circuit?.restAfterUntilReady);
+function repeatsText(circuit, count) {
+	if (circuit.rounds < 2) return "Plays once";
+	if (count === 1) return `${circuit.rounds} sets`;
+	return circuit.oneAtATime ? `${circuit.rounds} sets of each` : `${circuit.rounds} rounds`;
 }
 function roundsOf(routine) {
 	const n = Math.floor(Number(routine?.rounds));
 	return Number.isFinite(n) && n >= 1 ? Math.min(n, 10) : 1;
 }
 function roundsLabel(routine) {
-	const rounds = roundsOf(routine);
-	return rounds > 1 ? `${rounds} rounds` : null;
+	if (routine?.circuits?.length > 1) {
+		const count = groupsOf(routine).filter((g) => g.circuit && !g.single).length;
+		return count > 0 ? `${count} ${count === 1 ? "circuit" : "circuits"}` : null;
+	}
+	const [circuit] = circuitsOf(routine);
+	return circuit.rounds > 1 ? repeatsText(circuit) : null;
 }
 function isTimedRoutine(routine) {
 	return routine?.routineType === "timed" || routine?.timed === true;
@@ -87,25 +189,26 @@ new Set([
 function countsDown(step) {
 	return step?.stepMode === "countdown" && step.durationSeconds > 0;
 }
-function restAfter(step, index, count, next) {
-	if (index >= count - 1) return 0;
-	if (next && sectionOf(next) !== sectionOf(step)) return 0;
-	return step?.restAfterSeconds > 0 ? step.restAfterSeconds : 0;
-}
 function routineTotal(steps, routine) {
-	const list = steps ?? [];
-	const rounds = roundsOf(routine);
 	let seconds = 0;
 	let untimed = 0;
-	list.forEach((step, i) => {
-		const times = sectionOf(step) === "main" ? rounds : 1;
-		if (countsDown(step)) seconds += step.durationSeconds * times;
-		else untimed += times;
-		seconds += restAfter(step, i, list.length, list[i + 1]) * times;
-	});
-	const repeats = rounds > 1 && list.some((s) => sectionOf(s) === "main");
-	const untilReady = repeats && routine?.roundRestUntilReady === true;
-	if (repeats && !untilReady && routine?.roundRestSeconds > 0) seconds += (rounds - 1) * routine.roundRestSeconds;
+	let untilReady = false;
+	const addRest = (rest, times) => {
+		if (times < 1 || !rest) return;
+		if (rest.untilReady) untilReady = true;
+		else seconds += rest.seconds * times;
+	};
+	for (const group of groupsOf(routine ?? { routineType: "timed" }, steps ?? [])) {
+		const { circuit, rounds } = group;
+		const count = group.steps.length;
+		group.steps.forEach(({ step }, i) => {
+			if (countsDown(step)) seconds += step.durationSeconds * rounds;
+			else untimed += rounds;
+			if (i < count - 1) addRest(restOf(step.restAfterSeconds), circuit?.oneAtATime ? 1 : rounds);
+		});
+		addRest(roundRestOf(circuit), (rounds - 1) * (circuit?.oneAtATime ? count : 1));
+		if (!group.last) addRest(restAfterCircuit(circuit), 1);
+	}
 	return {
 		seconds,
 		untimed,
