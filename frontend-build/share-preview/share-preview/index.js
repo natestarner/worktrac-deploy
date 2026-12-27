@@ -3,14 +3,22 @@ let node_path = require("node:path");
 // src/components/routines/sharedRoutine.js
 function routineFromShared(shared) {
 	const exerciseById = /* @__PURE__ */ new Map();
-	const exercises = (shared?.exercises ?? []).map((step, i) => {
-		const key = `shared:${step.trackingType ?? ""}:${step.exerciseName}`;
-		if (!exerciseById.has(key)) exerciseById.set(key, {
+	const keyOf = ({ exerciseName, imageKey, trackingType, primaryMuscles, countsTowardMuscles, distanceStyle }) => {
+		const key = `shared:${trackingType ?? ""}:${exerciseName}`;
+		const held = exerciseById.get(key);
+		if (!held || !held.primaryMuscles && primaryMuscles) exerciseById.set(key, {
 			id: key,
-			name: step.exerciseName,
-			imageKey: step.imageKey ?? null,
-			trackingType: step.trackingType
+			name: exerciseName,
+			imageKey: imageKey ?? null,
+			trackingType,
+			primaryMuscles,
+			countsTowardMuscles,
+			distanceStyle
 		});
+		return key;
+	};
+	const exercises = (shared?.exercises ?? []).map((step, i) => {
+		const key = keyOf(step);
 		return {
 			id: `shared-${i}`,
 			exerciseId: key,
@@ -19,7 +27,12 @@ function routineFromShared(shared) {
 			stepMode: step.stepMode,
 			durationSeconds: step.durationSeconds,
 			restAfterSeconds: step.restAfterSeconds,
-			note: step.note
+			note: step.note,
+			alternatives: (step.alternatives ?? []).map((other) => ({
+				exerciseId: keyOf(other),
+				exerciseName: other.exerciseName,
+				note: other.note
+			}))
 		};
 	});
 	return {
@@ -31,6 +44,8 @@ function routineFromShared(shared) {
 			roundRestSeconds: shared?.roundRestSeconds,
 			roundRestUntilReady: shared?.roundRestUntilReady,
 			family: false,
+			tags: shared?.tags,
+			suggestedTagOff: shared?.suggestedTagOff,
 			exercises
 		},
 		exerciseById
@@ -167,6 +182,144 @@ new Map(Object.entries({
 		"ab wheel rollout"
 	]
 }).flatMap(([id, names]) => names.map((n) => [n, id])));
+new Intl.Collator(void 0, {
+	numeric: true,
+	sensitivity: "base"
+});
+new Map([
+	{
+		code: "neck",
+		name: "Neck",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "traps",
+		name: "Traps",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "shoulders",
+		name: "Shoulders",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "rear_delts",
+		name: "Rear delts",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "chest",
+		name: "Chest",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "biceps",
+		name: "Biceps",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "triceps",
+		name: "Triceps",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "forearms",
+		name: "Forearms",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "upper_back",
+		name: "Upper back",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "lats",
+		name: "Lats",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "lower_back",
+		name: "Lower back",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "abs",
+		name: "Abs",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "obliques",
+		name: "Obliques",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "hip_flexors",
+		name: "Hip flexors",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "glutes",
+		name: "Glutes",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "abductors",
+		name: "Abductors",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "adductors",
+		name: "Adductors",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "quads",
+		name: "Quads",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "hamstrings",
+		name: "Hamstrings",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "calves",
+		name: "Calves",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "full_body",
+		name: "Full body",
+		drawn: false,
+		counted: false
+	},
+	{
+		code: "cardio",
+		name: "Cardio",
+		drawn: false,
+		counted: false
+	}
+].map((m) => [m.code, m]));
 // src/utils/routineCard.js
 function exerciseCount(routine) {
 	return new Set((routine?.exercises ?? []).map((s) => s.exerciseId)).size;
@@ -176,9 +329,10 @@ function exercisesText(n) {
 }
 function routineMeta(routine) {
 	const count = exercisesText(exerciseCount(routine));
-	if (!isTimedRoutine(routine)) return keepNumbersWithWords(count);
+	if (!isTimedRoutine(routine)) return keepNumbersWithWords(`${count} · Self-paced`);
 	return keepNumbersWithWords([
 		routineTotalLines(routine.exercises, routine).main ?? "All until done",
+		"Timed",
 		count,
 		roundsLabel(routine)
 	].filter(Boolean).join(" · "));
