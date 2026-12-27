@@ -17,7 +17,7 @@ jobs:
         run: echo "IMAGE_TAG=$(cat manifests/image-tag.txt)" >> $GITHUB_OUTPUT
 
       - name: Azure Login
-        uses: azure/login@v3
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           creds: ${{ secrets.AZURE_CREDENTIALS }}
 
@@ -60,7 +60,7 @@ jobs:
         run: cp config/production/frontend-env.json frontend-build/config.json
 
       - name: Deploy to Azure Static Web Apps
-        uses: Azure/static-web-apps-deploy@v1
+        uses: Azure/static-web-apps-deploy@1a947af9992250f3bc2e68ad0754c0b0c11566c9 # v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.SWA_DEPLOYMENT_TOKEN_PROD }}
           action: "upload"
