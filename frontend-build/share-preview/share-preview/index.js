@@ -84,13 +84,18 @@ function circuitIndexOf(step, circuits) {
 	const i = circuits.findIndex((c) => c.id === (step?.circuitId ?? null));
 	return i === -1 ? circuits.length - 1 : i;
 }
+function isLoose(circuit, count, timed = true) {
+	if (circuit.boxed) return false;
+	return timed ? !circuit.name?.trim() && (circuit.rounds < 2 || count === 1) : circuit.rounds < 2;
+}
 function circuitName(circuits, i, counts, only, timed = true) {
 	const own = circuits[i].name?.trim();
 	if (own) return own;
 	if (!timed) return loopName(circuits, i, counts, only);
 	if (circuits.length < 2) return null;
-	if (counts[i] === 1 && only) return only;
-	return `Circuit ${circuits.slice(0, i + 1).filter((c, n) => c.name?.trim() || counts[n] !== 1).length}`;
+	if (isLoose(circuits[i], counts[i])) return counts[i] === 1 ? only ?? null : null;
+	const boxes = circuits.map((_, n) => n).filter((n) => !isLoose(circuits[n], counts[n]));
+	return boxes.length > 1 ? `Circuit ${boxes.indexOf(i) + 1}` : "Circuit";
 }
 function loopName(circuits, i, counts, only) {
 	if (circuits[i].rounds < 2) return null;
@@ -114,6 +119,7 @@ function groupsOf(routine, steps = routine?.exercises ?? [], nameOf = (s) => s.e
 		count: circuits.length,
 		name: SECTION_NAMES[section],
 		single: false,
+		loose: false,
 		last: false,
 		rounds: 1,
 		steps: inSection(section)
@@ -127,7 +133,8 @@ function groupsOf(routine, steps = routine?.exercises ?? [], nameOf = (s) => s.e
 		index: i,
 		count: circuits.length,
 		name: circuitName(circuits, i, counts, lists[i][0] && nameOf(lists[i][0].step), isTimedRoutine(routine)),
-		single: counts[i] === 1 && !circuit.name?.trim(),
+		single: counts[i] === 1 && !circuit.name?.trim() && !circuit.boxed,
+		loose: isLoose(circuit, counts[i], isTimedRoutine(routine)),
 		last: i === circuits.length - 1,
 		rounds: circuit.rounds,
 		steps: lists[i]
@@ -159,9 +166,10 @@ function roundsOf(routine) {
 	const n = Math.floor(Number(routine?.rounds));
 	return Number.isFinite(n) && n >= 1 ? Math.min(n, 10) : 1;
 }
+var isCircuit = ({ circuit, rounds, steps }) => !!circuit && (!!circuit.name?.trim() || rounds > 1 && steps.length > 1);
 function roundsLabel(routine) {
 	if (routine?.circuits?.length > 1) {
-		const count = groupsOf(routine).filter((g) => g.circuit && !g.single).length;
+		const count = groupsOf(routine).filter(isCircuit).length;
 		return count > 0 ? `${count} ${count === 1 ? "circuit" : "circuits"}` : null;
 	}
 	const [circuit] = circuitsOf(routine);
