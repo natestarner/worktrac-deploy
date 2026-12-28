@@ -55,6 +55,7 @@ function routineFromShared(shared) {
 }
 new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 new Intl.NumberFormat(void 0, { maximumFractionDigits: 0 });
+new Intl.NumberFormat(void 0, { maximumFractionDigits: 2 });
 var WARMUP = "warmup";
 var MAIN = "main";
 var COOLDOWN = "cooldown";
