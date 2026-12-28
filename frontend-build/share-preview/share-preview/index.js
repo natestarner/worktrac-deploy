@@ -97,10 +97,11 @@ function circuitName(circuits, i, counts, only, timed = true) {
 	const boxes = circuits.map((_, n) => n).filter((n) => !isLoose(circuits[n], counts[n]));
 	return boxes.length > 1 ? `Circuit ${boxes.indexOf(i) + 1}` : "Circuit";
 }
+var loopWord = (circuit, count) => count === 2 && !circuit.oneAtATime ? "superset" : "circuit";
 function loopName(circuits, i, counts, only) {
 	if (circuits[i].rounds < 2) return null;
 	if (counts[i] === 1) return only;
-	const word = (n) => counts[n] === 2 && !circuits[n].oneAtATime ? "Superset" : "Circuit";
+	const word = (n) => loopWord(circuits[n], counts[n]) === "superset" ? "Superset" : "Circuit";
 	const same = circuits.map((_, n) => n).filter((n) => circuits[n].rounds > 1 && counts[n] > 1 && word(n) === word(i));
 	return same.length > 1 ? `${word(i)} ${same.indexOf(i) + 1}` : word(i);
 }
@@ -169,8 +170,8 @@ function roundsOf(routine) {
 var isCircuit = ({ circuit, rounds, steps }) => !!circuit && (!!circuit.name?.trim() || rounds > 1 && steps.length > 1);
 function roundsLabel(routine) {
 	if (routine?.circuits?.length > 1) {
-		const count = groupsOf(routine).filter(isCircuit).length;
-		return count > 0 ? `${count} ${count === 1 ? "circuit" : "circuits"}` : null;
+		const words = groupsOf(routine).filter(isCircuit).map((g) => isTimedRoutine(routine) ? "circuit" : loopWord(g.circuit, g.steps.length));
+		return ["superset", "circuit"].map((word) => [words.filter((w) => w === word).length, word]).filter(([n]) => n > 0).map(([n, word]) => `${n} ${word}${n === 1 ? "" : "s"}`).join(" · ") || null;
 	}
 	const [circuit] = circuitsOf(routine);
 	return circuit.rounds > 1 ? repeatsText(circuit) : null;
@@ -435,12 +436,20 @@ new Map([
 function exerciseCount(routine) {
 	return new Set((routine?.exercises ?? []).map((s) => s.exerciseId)).size;
 }
+var unclocked = (routine) => ({
+	...routine,
+	timed: false
+});
 function exercisesText(n) {
 	return n === 1 ? "1 exercise" : `${n} exercises`;
 }
 function routineMeta(routine) {
 	const count = exercisesText(exerciseCount(routine));
-	if (!isTimedRoutine(routine)) return keepNumbersWithWords(`${count} · Self-paced`);
+	if (!isTimedRoutine(routine)) return keepNumbersWithWords([
+		count,
+		"Self-paced",
+		roundsLabel(unclocked(routine))
+	].filter(Boolean).join(" · "));
 	return keepNumbersWithWords([
 		routineTotalLines(routine.exercises, routine).main ?? "All until done",
 		"Timed",
