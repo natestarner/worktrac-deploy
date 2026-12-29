@@ -3,14 +3,22 @@ let node_path = require("node:path");
 // src/components/routines/sharedRoutine.js
 function routineFromShared(shared) {
 	const exerciseById = /* @__PURE__ */ new Map();
-	const exercises = (shared?.exercises ?? []).map((step, i) => {
-		const key = `shared:${step.trackingType ?? ""}:${step.exerciseName}`;
-		if (!exerciseById.has(key)) exerciseById.set(key, {
+	const keyOf = ({ exerciseName, imageKey, trackingType, primaryMuscles, countsTowardMuscles, distanceStyle }) => {
+		const key = `shared:${trackingType ?? ""}:${exerciseName}`;
+		const held = exerciseById.get(key);
+		if (!held || !held.primaryMuscles && primaryMuscles) exerciseById.set(key, {
 			id: key,
-			name: step.exerciseName,
-			imageKey: step.imageKey ?? null,
-			trackingType: step.trackingType
+			name: exerciseName,
+			imageKey: imageKey ?? null,
+			trackingType,
+			primaryMuscles,
+			countsTowardMuscles,
+			distanceStyle
 		});
+		return key;
+	};
+	const exercises = (shared?.exercises ?? []).map((step, i) => {
+		const key = keyOf(step);
 		return {
 			id: `shared-${i}`,
 			exerciseId: key,
@@ -19,7 +27,13 @@ function routineFromShared(shared) {
 			stepMode: step.stepMode,
 			durationSeconds: step.durationSeconds,
 			restAfterSeconds: step.restAfterSeconds,
-			note: step.note
+			note: step.note,
+			circuitId: step.circuitId ?? null,
+			alternatives: (step.alternatives ?? []).map((other) => ({
+				exerciseId: keyOf(other),
+				exerciseName: other.exerciseName,
+				note: other.note
+			}))
 		};
 	});
 	return {
@@ -30,7 +44,10 @@ function routineFromShared(shared) {
 			rounds: shared?.rounds,
 			roundRestSeconds: shared?.roundRestSeconds,
 			roundRestUntilReady: shared?.roundRestUntilReady,
+			circuits: shared?.circuits,
 			family: false,
+			tags: shared?.tags,
+			suggestedTagOff: shared?.suggestedTagOff,
 			exercises
 		},
 		exerciseById
@@ -38,17 +55,123 @@ function routineFromShared(shared) {
 }
 new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
 new Intl.NumberFormat(void 0, { maximumFractionDigits: 0 });
+new Intl.NumberFormat(void 0, { maximumFractionDigits: 2 });
+var WARMUP = "warmup";
 var MAIN = "main";
+var COOLDOWN = "cooldown";
+var SECTION_NAMES = {
+	[WARMUP]: "Warm-up",
+	[MAIN]: "Workout",
+	[COOLDOWN]: "Cool-down"
+};
 function sectionOf(step) {
 	return step?.section === "warmup" || step?.section === "cooldown" ? step.section : MAIN;
+}
+var isSelfPaced = (routine) => routine?.routineType === "standard" || routine?.timed === false;
+function circuitsOf(routine) {
+	if (routine?.circuits?.length > 0) return routine.circuits;
+	return [{
+		id: null,
+		name: null,
+		rounds: isSelfPaced(routine) ? 1 : roundsOf(routine),
+		oneAtATime: false,
+		roundRestSeconds: routine?.roundRestSeconds ?? null,
+		roundRestUntilReady: routine?.roundRestUntilReady === true,
+		restAfterSeconds: null,
+		restAfterUntilReady: false
+	}];
+}
+function circuitIndexOf(step, circuits) {
+	const i = circuits.findIndex((c) => c.id === (step?.circuitId ?? null));
+	return i === -1 ? circuits.length - 1 : i;
+}
+function isLoose(circuit, count, timed = true) {
+	if (circuit.boxed) return false;
+	return timed ? !circuit.name?.trim() && (circuit.rounds < 2 || count === 1) : circuit.rounds < 2;
+}
+var loopWord = (count, sets = false) => count === 2 && !sets ? "superset" : "circuit";
+var LoopWord = (count, sets) => loopWord(count, sets) === "superset" ? "Superset" : "Circuit";
+var SUPERSET_OR_CIRCUIT = "Superset/circuit";
+function circuitName(circuits, i, counts, only, timed = true) {
+	const { name, boxed } = circuits[i];
+	if (name?.trim()) return name.trim();
+	const loose = (n) => isLoose(circuits[n], counts[n], timed);
+	if (loose(i)) return timed && circuits.length > 1 && counts[i] === 1 ? only ?? null : null;
+	if (counts[i] < 2) return boxed ? SUPERSET_OR_CIRCUIT : only ?? null;
+	const word = (n) => LoopWord(counts[n], circuits[n].oneAtATime);
+	const same = circuits.map((_, n) => n).filter((n) => !loose(n) && counts[n] > 1 && word(n) === word(i));
+	return same.length > 1 ? `${word(i)} ${same.indexOf(i) + 1}` : word(i);
+}
+function groupsOf(routine, steps = routine?.exercises ?? [], nameOf = (s) => s.exerciseName) {
+	const circuits = circuitsOf(routine);
+	const placed = steps.map((step, index) => ({
+		step,
+		index
+	}));
+	const inSection = (section) => placed.filter(({ step }) => sectionOf(step) === section);
+	const once = (section) => ({
+		key: section,
+		section,
+		circuit: null,
+		index: null,
+		count: circuits.length,
+		name: SECTION_NAMES[section],
+		single: false,
+		loose: false,
+		last: false,
+		rounds: 1,
+		steps: inSection(section)
+	});
+	const lists = circuits.map((_, i) => inSection(MAIN).filter(({ step }) => circuitIndexOf(step, circuits) === i));
+	const counts = lists.map((list) => list.length);
+	const groups = circuits.map((circuit, i) => ({
+		key: `circuit-${circuit.id ?? "only"}`,
+		section: MAIN,
+		circuit,
+		index: i,
+		count: circuits.length,
+		name: circuitName(circuits, i, counts, lists[i][0] && nameOf(lists[i][0].step), isTimedRoutine(routine)),
+		single: counts[i] === 1 && !circuit.name?.trim() && !circuit.boxed,
+		loose: isLoose(circuit, counts[i], isTimedRoutine(routine)),
+		last: i === circuits.length - 1,
+		rounds: circuit.rounds,
+		steps: lists[i]
+	}));
+	return [
+		once(WARMUP),
+		...groups,
+		once(COOLDOWN)
+	].filter((g) => g.steps.length > 0);
+}
+function restOf(seconds, untilReady) {
+	if (untilReady) return {
+		seconds: null,
+		untilReady: true
+	};
+	return seconds > 0 ? {
+		seconds,
+		untilReady: false
+	} : null;
+}
+var roundRestOf = (circuit) => restOf(circuit?.roundRestSeconds, circuit?.roundRestUntilReady);
+var restAfterCircuit = (circuit) => restOf(circuit?.restAfterSeconds, circuit?.restAfterUntilReady);
+function repeatsText(circuit, count) {
+	if (circuit.rounds < 2) return "Plays once";
+	if (count === 1) return `${circuit.rounds} sets`;
+	return circuit.oneAtATime ? `${circuit.rounds} sets of each` : `${circuit.rounds} rounds`;
 }
 function roundsOf(routine) {
 	const n = Math.floor(Number(routine?.rounds));
 	return Number.isFinite(n) && n >= 1 ? Math.min(n, 10) : 1;
 }
+var isCircuit = ({ circuit, rounds, steps }) => !!circuit && (!!circuit.name?.trim() || rounds > 1 && steps.length > 1);
 function roundsLabel(routine) {
-	const rounds = roundsOf(routine);
-	return rounds > 1 ? `${rounds} rounds` : null;
+	if (routine?.circuits?.length > 1) {
+		const words = groupsOf(routine).filter(isCircuit).map((g) => loopWord(g.steps.length, g.circuit.oneAtATime));
+		return ["superset", "circuit"].map((word) => [words.filter((w) => w === word).length, word]).filter(([n]) => n > 0).map(([n, word]) => `${n} ${word}${n === 1 ? "" : "s"}`).join(" · ") || null;
+	}
+	const [circuit] = circuitsOf(routine);
+	return circuit.rounds > 1 ? repeatsText(circuit) : null;
 }
 function isTimedRoutine(routine) {
 	return routine?.routineType === "timed" || routine?.timed === true;
@@ -72,25 +195,26 @@ new Set([
 function countsDown(step) {
 	return step?.stepMode === "countdown" && step.durationSeconds > 0;
 }
-function restAfter(step, index, count, next) {
-	if (index >= count - 1) return 0;
-	if (next && sectionOf(next) !== sectionOf(step)) return 0;
-	return step?.restAfterSeconds > 0 ? step.restAfterSeconds : 0;
-}
 function routineTotal(steps, routine) {
-	const list = steps ?? [];
-	const rounds = roundsOf(routine);
 	let seconds = 0;
 	let untimed = 0;
-	list.forEach((step, i) => {
-		const times = sectionOf(step) === "main" ? rounds : 1;
-		if (countsDown(step)) seconds += step.durationSeconds * times;
-		else untimed += times;
-		seconds += restAfter(step, i, list.length, list[i + 1]) * times;
-	});
-	const repeats = rounds > 1 && list.some((s) => sectionOf(s) === "main");
-	const untilReady = repeats && routine?.roundRestUntilReady === true;
-	if (repeats && !untilReady && routine?.roundRestSeconds > 0) seconds += (rounds - 1) * routine.roundRestSeconds;
+	let untilReady = false;
+	const addRest = (rest, times) => {
+		if (times < 1 || !rest) return;
+		if (rest.untilReady) untilReady = true;
+		else seconds += rest.seconds * times;
+	};
+	for (const group of groupsOf(routine ?? { routineType: "timed" }, steps ?? [])) {
+		const { circuit, rounds } = group;
+		const count = group.steps.length;
+		group.steps.forEach(({ step }, i) => {
+			if (countsDown(step)) seconds += step.durationSeconds * rounds;
+			else untimed += rounds;
+			if (i < count - 1) addRest(restOf(step.restAfterSeconds), circuit?.oneAtATime ? 1 : rounds);
+		});
+		addRest(roundRestOf(circuit), (rounds - 1) * (circuit?.oneAtATime ? count : 1));
+		if (!group.last) addRest(restAfterCircuit(circuit), 1);
+	}
 	return {
 		seconds,
 		untimed,
@@ -167,18 +291,165 @@ new Map(Object.entries({
 		"ab wheel rollout"
 	]
 }).flatMap(([id, names]) => names.map((n) => [n, id])));
+new Intl.Collator(void 0, {
+	numeric: true,
+	sensitivity: "base"
+});
+new Map([
+	{
+		code: "neck",
+		name: "Neck",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "traps",
+		name: "Traps",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "shoulders",
+		name: "Shoulders",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "rear_delts",
+		name: "Rear delts",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "chest",
+		name: "Chest",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "biceps",
+		name: "Biceps",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "triceps",
+		name: "Triceps",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "forearms",
+		name: "Forearms",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "upper_back",
+		name: "Upper back",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "lats",
+		name: "Lats",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "lower_back",
+		name: "Lower back",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "abs",
+		name: "Abs",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "obliques",
+		name: "Obliques",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "hip_flexors",
+		name: "Hip flexors",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "glutes",
+		name: "Glutes",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "abductors",
+		name: "Abductors",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "adductors",
+		name: "Adductors",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "quads",
+		name: "Quads",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "hamstrings",
+		name: "Hamstrings",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "calves",
+		name: "Calves",
+		drawn: true,
+		counted: true
+	},
+	{
+		code: "full_body",
+		name: "Full body",
+		drawn: false,
+		counted: false
+	},
+	{
+		code: "cardio",
+		name: "Cardio",
+		drawn: false,
+		counted: false
+	}
+].map((m) => [m.code, m]));
 // src/utils/routineCard.js
 function exerciseCount(routine) {
 	return new Set((routine?.exercises ?? []).map((s) => s.exerciseId)).size;
 }
+var unclocked = (routine) => ({
+	...routine,
+	timed: false
+});
 function exercisesText(n) {
 	return n === 1 ? "1 exercise" : `${n} exercises`;
 }
 function routineMeta(routine) {
 	const count = exercisesText(exerciseCount(routine));
-	if (!isTimedRoutine(routine)) return keepNumbersWithWords(count);
+	if (!isTimedRoutine(routine)) return keepNumbersWithWords([
+		count,
+		"Self-paced",
+		roundsLabel(unclocked(routine))
+	].filter(Boolean).join(" · "));
 	return keepNumbersWithWords([
 		routineTotalLines(routine.exercises, routine).main ?? "All until done",
+		"Timed",
 		count,
 		roundsLabel(routine)
 	].filter(Boolean).join(" · "));
