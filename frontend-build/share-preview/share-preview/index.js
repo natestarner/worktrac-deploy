@@ -89,21 +89,17 @@ function isLoose(circuit, count, timed = true) {
 	if (circuit.boxed) return false;
 	return timed ? !circuit.name?.trim() && (circuit.rounds < 2 || count === 1) : circuit.rounds < 2;
 }
+var loopWord = (count, sets = false) => count === 2 && !sets ? "superset" : "circuit";
+var LoopWord = (count, sets) => loopWord(count, sets) === "superset" ? "Superset" : "Circuit";
+var SUPERSET_OR_CIRCUIT = "Superset/circuit";
 function circuitName(circuits, i, counts, only, timed = true) {
-	const own = circuits[i].name?.trim();
-	if (own) return own;
-	if (!timed) return loopName(circuits, i, counts, only);
-	if (circuits.length < 2) return null;
-	if (isLoose(circuits[i], counts[i])) return counts[i] === 1 ? only ?? null : null;
-	const boxes = circuits.map((_, n) => n).filter((n) => !isLoose(circuits[n], counts[n]));
-	return boxes.length > 1 ? `Circuit ${boxes.indexOf(i) + 1}` : "Circuit";
-}
-var loopWord = (circuit, count) => count === 2 && !circuit.oneAtATime ? "superset" : "circuit";
-function loopName(circuits, i, counts, only) {
-	if (circuits[i].rounds < 2) return null;
-	if (counts[i] === 1) return only;
-	const word = (n) => loopWord(circuits[n], counts[n]) === "superset" ? "Superset" : "Circuit";
-	const same = circuits.map((_, n) => n).filter((n) => circuits[n].rounds > 1 && counts[n] > 1 && word(n) === word(i));
+	const { name, boxed } = circuits[i];
+	if (name?.trim()) return name.trim();
+	const loose = (n) => isLoose(circuits[n], counts[n], timed);
+	if (loose(i)) return timed && circuits.length > 1 && counts[i] === 1 ? only ?? null : null;
+	if (counts[i] < 2) return boxed ? SUPERSET_OR_CIRCUIT : only ?? null;
+	const word = (n) => LoopWord(counts[n], circuits[n].oneAtATime);
+	const same = circuits.map((_, n) => n).filter((n) => !loose(n) && counts[n] > 1 && word(n) === word(i));
 	return same.length > 1 ? `${word(i)} ${same.indexOf(i) + 1}` : word(i);
 }
 function groupsOf(routine, steps = routine?.exercises ?? [], nameOf = (s) => s.exerciseName) {
@@ -171,7 +167,7 @@ function roundsOf(routine) {
 var isCircuit = ({ circuit, rounds, steps }) => !!circuit && (!!circuit.name?.trim() || rounds > 1 && steps.length > 1);
 function roundsLabel(routine) {
 	if (routine?.circuits?.length > 1) {
-		const words = groupsOf(routine).filter(isCircuit).map((g) => isTimedRoutine(routine) ? "circuit" : loopWord(g.circuit, g.steps.length));
+		const words = groupsOf(routine).filter(isCircuit).map((g) => loopWord(g.steps.length, g.circuit.oneAtATime));
 		return ["superset", "circuit"].map((word) => [words.filter((w) => w === word).length, word]).filter(([n]) => n > 0).map(([n, word]) => `${n} ${word}${n === 1 ? "" : "s"}`).join(" · ") || null;
 	}
 	const [circuit] = circuitsOf(routine);
