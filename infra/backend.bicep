@@ -53,9 +53,62 @@ param ghcrToken string
 
 param ghcrUsername string = 'natestarner'
 
+@description('''Storage account for the cover photos creators upload (worktrac-source, AzurePhotoStore). The name is
+unique across all of Azure and part of every photo's address, so it never changes once it has photos.''')
+@minLength(3)
+@maxLength(24)
+param photoStorageName string
+
 resource managedEnvironment 'Microsoft.App/managedEnvironments@2025-07-01' existing = {
   name: managedEnvironmentName
 }
+
+// Cover photos. Anyone with a photo's address can open it, as with any picture on the web, and its address holds
+// a random id; nobody can list them. The app checks and re-encodes every upload before it gets here.
+resource photoStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
+  name: photoStorageName
+  location: location
+  kind: 'StorageV2'
+  sku: { name: 'Standard_LRS' }
+  properties: {
+    accessTier: 'Hot'
+    allowBlobPublicAccess: true
+    minimumTlsVersion: 'TLS1_2'
+    supportsHttpsTrafficOnly: true
+  }
+}
+
+resource photoBlobs 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = {
+  parent: photoStorage
+  name: 'default'
+  properties: {
+    // The web app asks for pictures by CORS so its service worker can keep them for offline.
+    cors: {
+      corsRules: [
+        {
+          allowedOrigins: ['*']
+          allowedMethods: ['GET', 'HEAD']
+          allowedHeaders: ['*']
+          exposedHeaders: ['*']
+          maxAgeInSeconds: 86400
+        }
+      ]
+    }
+    // A photo deleted by mistake can be brought back for two weeks.
+    deleteRetentionPolicy: { enabled: true, days: 14 }
+  }
+}
+
+resource photoContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = {
+  parent: photoBlobs
+  name: 'photos'
+  properties: { publicAccess: 'Blob' }
+}
+
+// Made from the account itself, so there is no GitHub secret to keep. A Container App secret like the others.
+var photoConnectionEnv = 'APP_PHOTOS_CONNECTION_STRING'
+var photoKey = photoStorage.listKeys().keys[0].value
+var photoConnection = 'DefaultEndpointsProtocol=https;AccountName=${photoStorage.name};AccountKey=${photoKey};EndpointSuffix=${environment().suffixes.storage}'
 
 var registrySecretName = 'ghcrio-natestarner'
 
@@ -74,10 +127,11 @@ func secretName(envName string) string => toLower(replace(envName, '_', '-'))
 // hash of every secret value changes whenever any of them does, and it is a plain env var, so it
 // is part of the template and forces the new revision. A one-way 13-character hash of all the
 // values together; it reveals nothing about any one of them.
-var secretsFingerprint = uniqueString(string(secretEnv))
+var secretsFingerprint = uniqueString(string(secretEnv), photoKey)
 
 resource app 'Microsoft.App/containerApps@2025-07-01' = {
   name: appName
+  dependsOn: [photoContainer]
   location: location
   properties: {
     environmentId: managedEnvironment.id
@@ -119,6 +173,10 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
             name: registrySecretName
             value: ghcrToken
           }
+          {
+            name: secretName(photoConnectionEnv)
+            value: photoConnection
+          }
         ],
         map(secretEnvVars, e => {
           name: secretName(e.name)
@@ -136,7 +194,10 @@ resource app 'Microsoft.App/containerApps@2025-07-01' = {
           // compares arrays by position).
           env: concat(
             map(env, e => (e.?secret ?? false) ? { name: e.name, secretRef: secretName(e.name) } : { name: e.name, value: e.value }),
-            [ { name: 'SECRETS_FINGERPRINT', value: secretsFingerprint } ]
+            [
+              { name: 'SECRETS_FINGERPRINT', value: secretsFingerprint }
+              { name: photoConnectionEnv, secretRef: secretName(photoConnectionEnv) }
+            ]
           )
           resources: {
             cpu: json(cpu)

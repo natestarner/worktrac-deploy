@@ -29,6 +29,9 @@ param customDomains = [
   { name: 'worktrac-api.starnerconsulting.co', certificateName: 'mc-worktrac-env-worktrac-api-sta-8281' }
 ]
 
+// Cover photos creators upload. In every photo's address, so never change it.
+param photoStorageName = 'huddlephotosprod'
+
 param env = [
   { name: 'SPRING_DATASOURCE_URL', secret: true }
   { name: 'SPRING_PROFILES_ACTIVE', value: 'production' }
