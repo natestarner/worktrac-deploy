@@ -63,6 +63,17 @@ secret, redeploy, and the hash changes, which forces the new revision that picks
 `tools/compare-secret-env.py` (the preview's secret check) reads secretRef values with `az
 containerapp secret list --show-values` inside the runner and still prints only match/MISMATCH.
 
+## Cover photos
+
+`backend.bicep` also makes one storage account per environment for the cover photos creators upload
+(`photoStorageName`): anyone with a photo's address can open it, nobody can list them, and a deleted one can be
+brought back for 14 days. The app gets its connection string as `APP_PHOTOS_CONNECTION_STRING`, read from the
+account during the apply, so there is no GitHub secret for it. Without it the app runs as before and nobody is
+offered "Cover photo".
+
+After rotating the account's first key, redeploy: the new key changes `SECRETS_FINGERPRINT`, which starts the
+revision that uses it.
+
 ## Rules
 
 - **Anything left out is removed.** Azure replaces a Container App's whole `template` on every
