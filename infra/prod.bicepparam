@@ -84,6 +84,9 @@ param customDomains = [
   { name: 'api.huddle.fitness', certificateName: 'mc-worktrac-env-c-api-huddle-fitne-1107' }
 ]
 
+// Cover photos creators upload. In every photo's address, so never change it.
+param photoStorageName = 'huddlephotosprod'
+
 param env = [
   { name: 'SPRING_DATASOURCE_URL', secret: true }
   { name: 'SPRING_PROFILES_ACTIVE', value: 'production' }
